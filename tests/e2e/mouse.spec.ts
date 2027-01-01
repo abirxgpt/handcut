@@ -22,9 +22,9 @@ test('the mouse holds the record, turns it and lets it go', async ({ app }) => {
   await app.mouse.down();
   await until(app, (d) => Math.abs(d.rate) < 0.02);
   const before = (await deck(app)).pos;
-  for (let d = -60; d <= 30; d += 5) await app.mouse.move(...at(d));
+  for (let d = -60; d <= 30; d += 10) await app.mouse.move(...at(d));
   await until(app, (d) => Math.abs(d.rate) < 0.02 && Math.abs(d.pos - before - 0.45) < 0.012); // a quarter of 1.8 s
-  for (let d = 30; d >= -60; d -= 5) await app.mouse.move(...at(d));
+  for (let d = 30; d >= -60; d -= 10) await app.mouse.move(...at(d));
   await until(app, (d) => Math.abs(d.rate) < 0.02 && Math.abs(d.pos - before) < 0.012);
   await app.mouse.up();
   await until(app, (d) => d.rate > 0.98);
