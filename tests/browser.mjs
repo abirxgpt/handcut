@@ -2,7 +2,7 @@
 import { chromium } from '@playwright/test';
 
 /** Edge is already on every Windows computer; elsewhere Playwright brings its own browser. */
-export const channel = process.env.CHANNEL ?? (process.platform === 'win32' ? 'msedge' : undefined);
+export const channel = (process.env.CHANNEL ?? (process.platform === 'win32' ? 'msedge' : '')) || undefined;
 
 export const flags = (film) => [
   `--use-angle=${process.env.ANGLE ?? (process.platform === 'win32' ? 'd3d11-warp' : 'swiftshader')}`,

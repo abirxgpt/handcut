@@ -47,6 +47,11 @@ test('the keys cut, nudge, stop the motor and change the sound without moving th
   const { pos } = await deck(app);
   await app.keyboard.press('1');
   await expect(app.getByRole('button', { name: 'Aah' })).toHaveAttribute('aria-pressed', 'true');
+  await app.getByRole('button', { name: 'Stab' }).click();
+  await app.keyboard.down('Space'); // cuts the sound, and does not press the button once more
+  await until(app, (d) => d.gate === 0);
+  await app.keyboard.up('Space');
+  await app.keyboard.press('1');
   expect((await deck(app)).pos).toBeCloseTo(pos, 2);
   await app.keyboard.press('m');
   await until(app, (d) => d.rate > 0.98);

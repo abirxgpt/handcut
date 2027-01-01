@@ -4,6 +4,8 @@ interface Moment {
   held: boolean;
   rate: number;
   cut: boolean;
+  /** How often the sound has been cut since the start. Counted, because a quick tap can fall between two pictures. */
+  cuts: number;
   hands: number;
 }
 
@@ -31,12 +33,10 @@ const scratching = (turns: number) => {
 };
 
 const cutting = (times: number) => {
-  let was = false;
-  let count = 0;
-  return ({ cut }: Moment) => {
-    if (cut && !was) count++;
-    was = cut;
-    return count >= times && !cut;
+  let before = -1;
+  return ({ cut, cuts }: Moment) => {
+    if (before < 0) before = cuts;
+    return cuts >= before + times && !cut;
   };
 };
 
@@ -115,7 +115,9 @@ export class Coach {
 
   stop() {
     this.at = -1;
+    const here = this.box.contains(document.activeElement);
     this.box.hidden = true;
+    if (here) $('#record').focus({ preventScroll: true }); // the keys go on with the record, not with a button that left
   }
 
   private show(i: number) {

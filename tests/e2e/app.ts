@@ -16,6 +16,11 @@ export const test = base.extend<{ app: Page }>({
       // the tracker announces its processor mode as an error, which it is not
       if (m.type() === 'error' && !m.text().startsWith('INFO:')) problems.push(m.text());
     });
+    if (process.env.SLOW) {
+      // SLOW=6 plays a computer that is six times slower than this one
+      const devtools = await page.context().newCDPSession(page);
+      await devtools.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW) });
+    }
     await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('data-ready', '');
     await use(page);

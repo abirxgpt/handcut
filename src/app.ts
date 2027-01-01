@@ -61,6 +61,7 @@ export class App {
   private nudged = 0;
   private motor = true;
   private cutSent = false;
+  private cuts = 0;
   private filterSent = 0;
   private slow = 0;
   private fast = 0;
@@ -242,6 +243,7 @@ export class App {
     const cut = this.gestures.cut || this.pointer.cut || this.keyCut;
     if (cut !== this.cutSent) {
       this.cutSent = cut;
+      if (cut) this.cuts++;
       this.engine.cut(!cut);
     }
     if (this.gestures.filter !== this.filterSent) {
@@ -360,7 +362,10 @@ export class App {
     if (!this.plain || this.odd) this.renderer.draw(frame);
 
     if (playing)
-      this.coach.watch({ held: this.gripping, rate, cut: this.cutSent, hands: this.gestures.hands.length }, dt);
+      this.coach.watch(
+        { held: this.gripping, rate, cut: this.cutSent, cuts: this.cuts, hands: this.gestures.hands.length },
+        dt,
+      );
     this.meter.frame(dt, this.renderer.ratio, this.engine, this.tracker);
     const busy =
       this.gripping || time - this.touched < 4 || this.coach.active || this.clip.open || this.mode === 'idle';
@@ -434,6 +439,13 @@ export class App {
         pointer.up(e.pointerId);
         this.steer();
       });
+    // whoever clicks a button goes on playing, so the keys go back to the record; whoever got there by key stays there
+    for (const bar of ['#top', '#controls'])
+      $(bar).addEventListener('click', (e) => {
+        if (e.detail && !document.querySelector('dialog[open]')) canvas.focus({ preventScroll: true });
+      });
+    for (const panel of document.querySelectorAll('dialog'))
+      panel.addEventListener('close', () => canvas.focus({ preventScroll: true }));
     addEventListener('keydown', (e) => this.key(e, true));
     addEventListener('keyup', (e) => this.key(e, false));
     addEventListener('blur', () => {
