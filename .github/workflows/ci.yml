@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [mouse, hands]
+        part: [hands, mouse --shard=1/3, mouse --shard=2/3, mouse --shard=3/3]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -48,5 +48,5 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: failure()
         with:
-          name: what-happened-${{ matrix.part }}
+          name: what-happened-${{ strategy.job-index }}
           path: test-results/

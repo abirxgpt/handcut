@@ -69,7 +69,7 @@
     <div id="drop" hidden><p>Let go to put it on the deck</p></div>
 
     <dialog id="help-panel" aria-labelledby="help-title">
-      <h2 id="help-title">How to play</h2>
+      <h2 id="help-title" tabindex="-1" autofocus>How to play</h2>
       <div class="help-grid">
         <section>
           <h3>With your hands</h3>
@@ -86,7 +86,7 @@
         </section>
         <section>
           <h3>With mouse and keys</h3>
-          <dl>
+          <dl class="keys">
             <dt>Drag</dt>
             <dd>Hold and scratch.</dd>
             <dt><kbd>←</kbd> <kbd>→</kbd></dt>
@@ -108,7 +108,7 @@
     </dialog>
 
     <dialog id="clip-panel" aria-labelledby="clip-title">
-      <h2 id="clip-title">Your clip</h2>
+      <h2 id="clip-title" tabindex="-1" autofocus>Your clip</h2>
       <video id="clip-video" controls loop playsinline></video>
       <div class="clip-actions">
         <button id="clip-share" class="button hot" type="button">Share</button>
