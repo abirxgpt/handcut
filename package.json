@@ -23,7 +23,6 @@
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
-    "@webxr-input-profiles/assets": "^1.0.20",
     "three": "^0.188.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",

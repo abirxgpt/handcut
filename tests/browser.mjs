@@ -9,6 +9,7 @@ export const flags = (film) => [
   '--ignore-gpu-blocklist',
   '--enable-unsafe-swiftshader',
   '--autoplay-policy=no-user-gesture-required',
+  '--disable-audio-output', // a pretend sound card, so nobody has to listen to the tests
   ...(film
     ? [
         '--use-fake-ui-for-media-stream',

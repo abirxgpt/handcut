@@ -131,14 +131,11 @@ export class Renderer {
     return /swiftshader|llvmpipe|software|basic render|warp/i.test(name);
   }
 
-  get maxRatio() {
-    return Math.min(window.devicePixelRatio || 1, 2);
-  }
-
   resize(layout: Layout) {
     this.layout = layout;
-    const w = Math.round(layout.width * this.ratio);
-    const h = Math.round(layout.height * this.ratio);
+    // even numbers, because video cannot be recorded in odd sizes
+    const w = Math.max(2, Math.round((layout.width * this.ratio) / 2) * 2);
+    const h = Math.max(2, Math.round((layout.height * this.ratio) / 2) * 2);
     if (this.canvas.width !== w || this.canvas.height !== h) {
       this.canvas.width = w;
       this.canvas.height = h;

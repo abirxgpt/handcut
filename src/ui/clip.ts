@@ -1,7 +1,15 @@
 import { $ } from './dom';
 
 const LONGEST = 20; // seconds
-const KINDS = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'];
+// MP4 first, because phones and social apps want it. The exact H.264 profile is left to the browser: naming one that is too
+// small for the picture gives a clip with sound and no picture, and not a word of complaint.
+const KINDS = [
+  'video/mp4;codecs=avc1,mp4a.40.2',
+  'video/mp4;codecs=avc1.64002A,mp4a.40.2',
+  'video/webm;codecs=vp9,opus',
+  'video/webm',
+  'video/mp4',
+];
 
 /** Records the screen and the sound into a file the player can post. It is made, kept and deleted on this device. */
 export class Clip {
@@ -9,6 +17,8 @@ export class Clip {
   private readonly panel = $<HTMLDialogElement>('#clip-panel');
   private readonly video = $<HTMLVideoElement>('#clip-video');
   private recorder: MediaRecorder | undefined;
+  private awake = false;
+  private waking = false;
   private timer = 0;
   private url = '';
   private file: File | undefined;
@@ -16,19 +26,29 @@ export class Clip {
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly sound: () => MediaStream | undefined,
+    private readonly say: (text: string) => void,
   ) {
     this.button.addEventListener('click', () => void this.toggle());
     $('#clip-share').addEventListener('click', () => void this.share());
     this.panel.addEventListener('close', () => this.forget());
+    this.video.addEventListener('loadeddata', () => {
+      if (this.video.videoWidth) return;
+      this.panel.close(); // some computers need a second or two before the first picture is in
+      this.say('That clip was too short to catch a picture. Record a little longer.');
+    });
     if (!('MediaRecorder' in window) || !canvas.captureStream) this.button.hidden = true;
   }
 
+  get recording() {
+    return !!this.recorder;
+  }
+
   get open() {
-    return !!this.recorder || this.panel.open;
+    return this.recording || this.panel.open;
   }
 
   async toggle() {
-    if (this.button.hidden) return;
+    if (this.button.hidden || this.waking) return;
     if (this.recorder) {
       this.recorder.stop();
       return;
@@ -36,6 +56,7 @@ export class Clip {
     const sound = this.sound();
     if (!sound) return;
     const mimeType = KINDS.find((k) => MediaRecorder.isTypeSupported(k));
+    await this.wake(mimeType);
     const stream = new MediaStream([...this.canvas.captureStream(60).getVideoTracks(), ...sound.getAudioTracks()]);
     const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 12e6, audioBitsPerSecond: 192e3 });
     const parts: Blob[] = [];
@@ -60,6 +81,30 @@ export class Clip {
     };
     say();
     this.timer = window.setInterval(say, 1000);
+  }
+
+  /**
+   * The video encoder takes a moment to start the first time, longer on a slow computer. If the sound is there first, the
+   * browser leaves the picture out of the whole clip. So it is woken with a silent recording that is thrown away.
+   */
+  private async wake(mimeType: string | undefined) {
+    if (this.awake) return;
+    this.waking = true;
+    this.label('Getting ready', 'Wait');
+    const stream = new MediaStream(this.canvas.captureStream(60).getVideoTracks());
+    const recorder = new MediaRecorder(stream, { mimeType });
+    await new Promise<void>((done) => {
+      recorder.ondataavailable = ({ data }) => {
+        if (data.size) done();
+      };
+      recorder.onerror = () => done();
+      recorder.start(100);
+      setTimeout(done, 9000);
+    });
+    if (recorder.state !== 'inactive') recorder.stop();
+    for (const track of stream.getTracks()) track.stop();
+    this.awake = true;
+    this.waking = false;
   }
 
   private label(long: string, short: string) {

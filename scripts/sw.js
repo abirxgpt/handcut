@@ -41,7 +41,8 @@ self.addEventListener('fetch', (event) => {
     request.mode === 'navigate'
       ? fetch(request)
           .then(keep)
-          .catch(() => caches.match(request, { ignoreSearch: true }).then((kept) => kept ?? caches.match('./')))
-      : caches.match(request).then((kept) => kept ?? fetch(request).then(keep)),
+          .catch(() => caches.match('./', { ignoreVary: true }))
+      : // servers say the answer may vary with who asks, but these files never do
+        caches.match(request, { ignoreVary: true }).then((kept) => kept ?? fetch(request).then(keep)),
   );
 });

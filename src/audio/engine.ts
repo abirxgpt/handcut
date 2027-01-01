@@ -26,8 +26,11 @@ export class Engine {
   private beatOn = false;
   private state: DeckState = { time: 0, pos: 0, rate: 0, platter: 0, gate: 1, peak: 0 };
   private heard = 0;
-  private waiting: DeckMessage[] = [];
+  /** The newest order of each kind, so that a deck that starts late, or again, can catch up. */
+  private readonly orders = new Map<DeckMessage['type'], DeckMessage>();
+  private beatSound: Sound | undefined;
   private level = 0.9;
+  private failures = 0;
 
   get running() {
     return this.ctx?.state === 'running';
@@ -41,6 +44,7 @@ export class Engine {
     }
     const ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: RATE });
     this.ctx = ctx;
+    ctx.addEventListener('error', () => void this.again());
     const resumed = ctx.resume();
     await ctx.audioWorklet.addModule(deckUrl);
     const deck = new AudioWorkletNode(ctx, 'deck', { numberOfInputs: 0, outputChannelCount: [2] });
@@ -60,8 +64,21 @@ export class Engine {
     this.deck = deck;
     this.master = master;
     this.beatGain = beat;
-    for (const message of this.waiting.splice(0)) this.send(message);
+    for (const message of this.orders.values()) deck.port.postMessage(message);
+    if (this.beatSound) this.addBeat(this.beatSound);
     await resumed;
+  }
+
+  /** The sound card went away, for example with the headphones. Build everything once more on what is left. */
+  private async again() {
+    if (++this.failures > 3) return;
+    console.warn('the sound stopped, starting it again');
+    const old = this.ctx;
+    const load = this.orders.get('load');
+    if (load?.type === 'load') this.orders.set('load', { ...load, at: this.state.pos });
+    this.ctx = this.deck = this.master = this.beatGain = this.tap = undefined;
+    await old?.close().catch(() => undefined);
+    await this.start().catch((error) => console.error(error));
   }
 
   async suspend() {
@@ -69,11 +86,8 @@ export class Engine {
   }
 
   private send(message: DeckMessage) {
-    if (this.deck) this.deck.port.postMessage(message);
-    else if (message.type === 'load' || message.type === 'power') {
-      this.waiting = this.waiting.filter((m) => m.type !== message.type);
-      this.waiting.push(message);
-    }
+    if (message.type !== 'move' && message.type !== 'seek') this.orders.set(message.type, message);
+    this.deck?.port.postMessage(message);
   }
 
   load({ channels, sampleRate }: Sound, loop: boolean, at = 0) {
@@ -110,7 +124,9 @@ export class Engine {
   }
 
   /** Loads the beat and lets it run silently, so switching it on never waits. */
-  addBeat({ channels, sampleRate }: Sound) {
+  addBeat(sound: Sound) {
+    this.beatSound = sound;
+    const { channels, sampleRate } = sound;
     const { ctx, beatGain } = this;
     if (!ctx || !beatGain) return;
     const buffer = new AudioBuffer({ length: channels[0].length, numberOfChannels: channels.length, sampleRate });

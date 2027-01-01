@@ -13,7 +13,7 @@ import { $ } from './ui/dom';
 import { Meter } from './ui/meter';
 import { drawLabel } from './view/label';
 import { type Layout, layOut, needleAt, toPage } from './view/layout';
-import { type DrawnHand, Renderer } from './view/renderer';
+import { type DrawnHand, type Frame, Renderer } from './view/renderer';
 
 const BEAT = 0.6; // seconds: 100 beats a minute
 const PULL_BACK = 2; // seconds the portrait can be pulled back
@@ -36,7 +36,11 @@ export class App {
   private readonly idle = new IdlePortrait();
   private readonly coach = new Coach();
   private readonly meter = new Meter();
-  private readonly clip = new Clip(this.canvas, () => this.engine.stream);
+  private readonly clip = new Clip(
+    this.canvas,
+    () => this.engine.stream,
+    (text) => this.controls.say(text, true),
+  );
   private readonly controls: Controls;
 
   private idleTurns = 0;
@@ -62,6 +66,9 @@ export class App {
   private fast = 0;
   private frame = 1 / 60;
   private touched = 0;
+  /** No graphics card: the processor draws, and it also has to find hands and make the sound. */
+  private plain = false;
+  private odd = false;
   private cover = { left: 0, bottom: 0 };
   private covered = { left: 0, bottom: 0 };
 
@@ -76,7 +83,8 @@ export class App {
 
   async boot() {
     this.renderer = new Renderer(this.canvas);
-    this.renderer.ratio = this.renderer.maxRatio;
+    this.plain = this.renderer.software;
+    this.renderer.ratio = this.sharpest;
     addEventListener('resize', () => this.centre(0, true));
     this.centre(0, true);
     this.listen();
@@ -149,7 +157,7 @@ export class App {
       note.textContent = 'Your picture stays on this device. Nothing is uploaded, ever.';
       void this.stayAwake();
     } catch (error) {
-      console.error(error);
+      if (!(error instanceof CameraProblem)) console.error(error);
       note.textContent =
         error instanceof CameraProblem ? error.message : 'Could not start the sound. Reload the page to try again.';
       note.classList.add('bad');
@@ -163,7 +171,7 @@ export class App {
     const tracker = this.eyes();
     const timer = setInterval(() => button.style.setProperty('--done', `${Math.round(tracker.progress * 100)}%`), 60);
     try {
-      await tracker.open(!this.renderer.software && !new URLSearchParams(location.search).has('cpu'));
+      await tracker.open(!this.plain && !new URLSearchParams(location.search).has('cpu'));
     } finally {
       clearInterval(timer);
       button.style.removeProperty('--done');
@@ -337,7 +345,8 @@ export class App {
         : shown?.hand
           ? [shown.hand]
           : [];
-    this.renderer.draw({
+    this.odd = !this.odd;
+    const frame: Frame = {
       turns,
       needle: needleAt(this.layout, turns),
       glow: this.glow,
@@ -347,7 +356,8 @@ export class App {
       lagAll: this.lag,
       hands,
       now: now(),
-    });
+    };
+    if (!this.plain || this.odd) this.renderer.draw(frame);
 
     if (playing)
       this.coach.watch({ held: this.gripping, rate, cut: this.cutSent, hands: this.gestures.hands.length }, dt);
@@ -357,18 +367,26 @@ export class App {
     document.body.toggleAttribute('data-quiet', !busy && this.mode === 'hands' && time > 10);
   }
 
+  private get sharpest() {
+    return this.plain ? 0.55 : Math.min(window.devicePixelRatio || 1, 2);
+  }
+
+  private get coarsest() {
+    return this.plain ? 0.35 : 0.55;
+  }
+
   /** Fewer pixels for a slow computer, more again when it has room. */
   private pace(dt: number) {
-    if (this.reveal < 1 || dt === 0) return;
+    if (this.reveal < 1 || dt === 0 || this.clip.recording) return; // a film cannot change its size half-way
     this.slow = dt > 0.0215 ? this.slow + dt : Math.max(0, this.slow - dt * 2);
     this.fast = dt < 0.0175 ? this.fast + dt : 0;
     const { renderer } = this;
-    if (this.slow > 1.2 && renderer.ratio > 0.55) {
-      renderer.ratio = Math.max(0.55, renderer.ratio * 0.82);
+    if (this.slow > 1.2 && renderer.ratio > this.coarsest) {
+      renderer.ratio = Math.max(this.coarsest, renderer.ratio * 0.82);
       this.slow = this.fast = 0;
       this.resize();
-    } else if (this.fast > 12 && renderer.ratio < renderer.maxRatio) {
-      renderer.ratio = Math.min(renderer.maxRatio, renderer.ratio * 1.12);
+    } else if (this.fast > 12 && renderer.ratio < this.sharpest) {
+      renderer.ratio = Math.min(this.sharpest, renderer.ratio * 1.12);
       this.fast = 0;
       this.resize();
     }

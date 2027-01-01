@@ -13,10 +13,10 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL: process.env.SITE ?? 'http://127.0.0.1:4173', // SITE=https://… tests the real site
     channel,
     viewport: { width: 900, height: 560 },
-    trace: 'retain-on-failure',
+    trace: process.env.CI ? 'on-first-retry' : 'off', // filming a page that the processor draws is very slow
   },
   webServer: {
     command: 'npx vite preview --port 4173 --strictPort --host 127.0.0.1',

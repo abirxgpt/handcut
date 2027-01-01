@@ -5,17 +5,8 @@ test('the first page shows a record that turns by itself', async ({ app }) => {
   const turns = () => app.evaluate(() => (window.handcut as unknown as { idleTurns: number }).idleTurns);
   const before = await turns();
   await expect.poll(turns).toBeGreaterThan(before + 0.2);
-  const colours = await app.evaluate(() => {
-    const canvas = document.querySelector('canvas') as HTMLCanvasElement;
-    const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }).getContext('2d');
-    return new Promise<number>((done) =>
-      requestAnimationFrame(() => {
-        c?.drawImage(canvas, 0, 0, 64, 64);
-        done(new Set(c?.getImageData(0, 0, 64, 64).data).size);
-      }),
-    );
-  });
-  expect(colours).toBeGreaterThan(30);
+  const picture = await app.locator('#record').screenshot();
+  expect(picture.length).toBeGreaterThan(60_000); // a page full of groove; an empty one is a few thousand
 });
 
 test('the mouse holds the record, turns it and lets it go', async ({ app }) => {

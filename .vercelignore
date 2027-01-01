@@ -1,0 +1,4 @@
+*.mjpeg
+docs
+test-results
+playwright-report
